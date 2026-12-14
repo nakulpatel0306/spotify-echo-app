@@ -14,7 +14,7 @@ A web app that connects to your Spotify account and turns it into a one-page das
 - **Stack:** React 18 and Vite (frontend), Node.js and Express (backend), Spotify Web API
 - **Hosting:** Frontend on Vercel, backend on Render
 - **State:** Complete
-- **Access:** The Spotify app is in development mode, so login only works for allowlisted accounts. Anyone can open the demo, which runs the same dashboard on a bundled sample listener
+- **Access:** The Spotify app is on Spotify's Personal tier, which limits login to 5 approved accounts. Anyone can open the demo, which runs the same dashboard on a bundled sample listener
 
 ## Features
 

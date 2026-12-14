@@ -236,9 +236,8 @@ function LoginScreen({ onDemo }) {
             </button>
           </div>
           <p className="landing-note">
-            While Echo is in Spotify's development mode, login is open to
-            approved accounts only. The demo opens the full dashboard with a
-            sample listener.
+            Spotify limits login to 5 approved accounts. Anyone can open the
+            demo, which runs the full dashboard on a sample listener.
           </p>
         </div>
 
@@ -477,7 +476,7 @@ function Dashboard({ token, demo, onLogout, onTokenUpdate, onDemo }) {
           onLogout();
           return;
         }
-        // in development mode spotify answers 403 for accounts not on the app's allowlist
+        // on spotify's personal tier, accounts outside the app's 5 approved users get a 403
         setError(
           String(err).includes("spotify error: 403") ? "not-approved" : "failed"
         );
@@ -599,9 +598,8 @@ function Dashboard({ token, demo, onLogout, onTokenUpdate, onDemo }) {
         }
       >
         <p>
-          Echo is in Spotify's development mode, which only lets accounts on
-          its approved list read their stats. The demo shows the full dashboard
-          with a sample listener.
+          Spotify limits Echo to 5 approved accounts, and this one isn't on the
+          list. The demo shows the full dashboard with a sample listener.
         </p>
       </StatusScreen>
     );
