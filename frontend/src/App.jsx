@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useMemo, useRef } from "react";
+import React, { useEffect, useState, useMemo } from "react";
+import { getDemoResponses, getDemoTopTracks } from "./demoData";
 
 // spotify oauth and backend configuration
 const CLIENT_ID = "9515b94349c74337bd2199ce4cb16f6c";
@@ -37,14 +38,37 @@ function formatNumber(n) {
   return String(n);
 }
 
-// format iso date string to short format like "Jan 15"
+// a shareable path so the demo survives refreshes and can be linked directly
+const DEMO_PATH = "/demo";
+
+const REPO_URL = "https://github.com/nakulpatel0306/spotify-echo-app";
+
+const TIME_RANGES = [
+  ["short_term", "Last 4 weeks"],
+  ["medium_term", "Last 6 months"],
+  ["long_term", "All time"],
+];
+
+// format iso date string to short format like "Jan 15, 9:41 PM"
 function humanDate(iso) {
   if (!iso) return "";
   const d = new Date(iso);
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleString(undefined, {
     month: "short",
     day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
   });
+}
+
+// format an hour of the day like "9 PM"
+function hourLabel(hour) {
+  const d = new Date(2000, 0, 1, hour);
+  return d.toLocaleTimeString(undefined, { hour: "numeric" });
+}
+
+function imageUrl(images) {
+  return images?.[1]?.url || images?.[0]?.url || images?.[2]?.url || null;
 }
 
 // get stored access and refresh tokens from localStorage
@@ -130,51 +154,168 @@ async function spotifyFetch(token, path, onTokenUpdate) {
   return res.json();
 }
 
+/* ────────────── Brand ────────────── */
+
+// a source dot with two fading wavefronts, the "echo"
+function Brand({ size = "md" }) {
+  return (
+    <span className={`brand brand-${size}`}>
+      <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="9" cy="16" r="4.5" fill="currentColor" />
+        <path
+          d="M14.2 8.6A9 9 0 0 1 14.2 23.4"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          fill="none"
+        />
+        <path
+          d="M17.6 3.7A15 15 0 0 1 17.6 28.3"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          fill="none"
+          opacity="0.45"
+        />
+      </svg>
+      <span className="brand-word">echo</span>
+    </span>
+  );
+}
+
+function Attribution({ demo }) {
+  return (
+    <footer className="site-footer">
+      <span>
+        {demo
+          ? "Sample data, not from a real Spotify account."
+          : "Data from the Spotify Web API."}{" "}
+        Echo isn't affiliated with or endorsed by Spotify.
+      </span>
+      <a href={REPO_URL} target="_blank" rel="noreferrer">
+        Source on GitHub
+      </a>
+    </footer>
+  );
+}
+
 /* ────────────── Login screen ────────────── */
 
-function LoginScreen() {
+function LoginScreen({ onDemo }) {
+  const preview = getDemoTopTracks("short_term").slice(0, 4);
+
   return (
     <div className="landing">
-      <div className="landing-bg-glow" />
-      <div className="landing-inner-simple">
-        <div className="landing-copy cardish">
-          <h1 className="landing-logo-word">ECHO</h1>
-          <h2 className="landing-main-title">see your spotify, simply.</h2>
-          <p className="landing-main-sub">
-            A minimal Spotify tracker that shows your top tracks, artists,
-            playlists, and recent listening – powered by the Spotify Web API.
+      <div className="landing-ripples" aria-hidden="true" />
+      <header className="landing-top">
+        <Brand />
+      </header>
+
+      <main className="landing-hero">
+        <div className="landing-copy">
+          <p className="eyebrow">Listening stats for Spotify</p>
+          <h1 className="landing-title">
+            Your listening, <span>played back.</span>
+          </h1>
+          <p className="landing-sub">
+            Echo turns your Spotify history into one page: the tracks and
+            artists on repeat, the genres underneath them, and the hours you
+            listen most.
           </p>
-          <button
-            className="btn primary"
-            onClick={() => {
-              window.location.href = buildAuthUrl();
-            }}
-          >
-            log in with spotify
-          </button>
-          <span className="landing-note">
-            for personal use & API experimentation.
-          </span>
+          <div className="landing-actions">
+            <button
+              className="btn primary"
+              onClick={() => {
+                window.location.href = buildAuthUrl();
+              }}
+            >
+              Log in with Spotify
+            </button>
+            <button className="btn secondary" onClick={onDemo}>
+              See a demo <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          <p className="landing-note">
+            While Echo is in Spotify's development mode, login is open to
+            approved accounts only. The demo opens the full dashboard with a
+            sample listener.
+          </p>
         </div>
+
+        <div className="landing-preview">
+          <div className="preview-head">
+            <span className="tag">Sample listener</span>
+            <span className="muted mini">Top tracks · last 4 weeks</span>
+          </div>
+          <ol className="preview-list">
+            {preview.map((t, i) => (
+              <li key={t.id}>
+                <span className="rank">{i + 1}</span>
+                <img src={imageUrl(t.album.images)} alt="" className="thumb" />
+                <span className="meta">
+                  <span className="primary">{t.name}</span>
+                  <span className="secondary">
+                    {t.artists.map((a) => a.name).join(", ")}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <button className="preview-foot" onClick={onDemo}>
+            Open the demo <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </main>
+
+      <Attribution />
+    </div>
+  );
+}
+
+/* ────────────── Shared states ────────────── */
+
+function StatusScreen({ title, children, actions }) {
+  return (
+    <div className="center-screen">
+      <div className="status-card">
+        <Brand size="sm" />
+        {title && <h1 className="status-title">{title}</h1>}
+        <div className="status-body">{children}</div>
+        {actions && <div className="status-actions">{actions}</div>}
       </div>
     </div>
   );
+}
+
+function EmptyNote({ children }) {
+  return <p className="empty-note">{children}</p>;
 }
 
 /* ────────────── Callback (token exchange) ────────────── */
 
 // handle oauth callback from spotify, exchange code for tokens
 function CallbackScreen({ onToken }) {
-  const [status, setStatus] = useState("exchanging code for token...");
+  const [status, setStatus] = useState("Connecting to Spotify…");
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    function fail(message) {
+      setStatus(message);
+      setFailed(true);
+    }
+
     async function run() {
       try {
         // extract authorization code from url query parameters
         const url = new URL(window.location.href);
         const code = url.searchParams.get("code");
+        // spotify sends ?error=access_denied when the user cancels the consent screen
+        if (url.searchParams.get("error")) {
+          fail("Spotify login was cancelled, so Echo has nothing to show yet.");
+          return;
+        }
         if (!code) {
-          setStatus("no code found in url.");
+          fail("This link is missing Spotify's login code.");
           return;
         }
 
@@ -188,21 +329,21 @@ function CallbackScreen({ onToken }) {
         if (!res.ok) {
           const text = await res.text();
           console.error("token exchange failed", res.status, text);
-          let errorMsg = `Failed to exchange code (${res.status})`;
+          let errorMsg = `Couldn't finish logging in (${res.status})`;
           try {
             const errorData = JSON.parse(text);
             errorMsg += `: ${errorData.error || text}`;
           } catch {
-            errorMsg += `. Check console for details.`;
+            errorMsg += ".";
           }
-          setStatus(errorMsg);
+          fail(errorMsg);
           return;
         }
 
         const data = await res.json();
         if (!data.access_token) {
           console.error("no access token in response", data);
-          setStatus("no access token returned.");
+          fail("Spotify didn't return an access token.");
           return;
         }
 
@@ -214,7 +355,7 @@ function CallbackScreen({ onToken }) {
         window.history.replaceState({}, "", "/");
       } catch (err) {
         console.error("Callback error:", err);
-        setStatus(`Error: ${err.message || "Check console for details"}`);
+        fail(`Couldn't reach Echo's server: ${err.message || "unknown error"}`);
       }
     }
 
@@ -222,22 +363,30 @@ function CallbackScreen({ onToken }) {
   }, [onToken]);
 
   return (
-    <div className="center-screen">
-      <div className="card">
-        <div className="logo-word small">echo</div>
-        <p className="muted">{status}</p>
-      </div>
-    </div>
+    <StatusScreen
+      title={failed ? "Login didn't go through" : null}
+      actions={
+        failed && (
+          <a className="btn primary" href="/">
+            Back to Echo
+          </a>
+        )
+      }
+    >
+      {!failed && <span className="loader" aria-hidden="true" />}
+      <p>{status}</p>
+    </StatusScreen>
   );
 }
 
 /* ────────────── Dashboard ────────────── */
 
 // main dashboard component displaying user's spotify data
-function Dashboard({ token, onLogout, onTokenUpdate }) {
+function Dashboard({ token, demo, onLogout, onTokenUpdate, onDemo }) {
   const [timeRange, setTimeRange] = useState("short_term");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [profile, setProfile] = useState(null);
   const [topTracks, setTopTracks] = useState([]);
   const [topArtists, setTopArtists] = useState([]);
@@ -259,57 +408,57 @@ function Dashboard({ token, onLogout, onTokenUpdate }) {
         setLoading(true);
         setError("");
 
-        // fetch all data in parallel for better performance
-        const [me, tracks, artists, playlistsRes, recentRes] = await Promise.all(
-          [
-            spotifyFetch(currentToken, "/me", (newToken) => {
-              if (!cancelled) {
-                setCurrentToken(newToken);
-                if (onTokenUpdate) onTokenUpdate(newToken);
-              }
-            }),
-            spotifyFetch(
-              currentToken,
-              `/me/top/tracks?time_range=${timeRange}&limit=15`,
-              (newToken) => {
+        // the demo resolves the same five responses from bundled data
+        const [me, tracks, artists, playlistsRes, recentRes] = demo
+          ? getDemoResponses(timeRange)
+          : await Promise.all([
+              spotifyFetch(currentToken, "/me", (newToken) => {
                 if (!cancelled) {
                   setCurrentToken(newToken);
                   if (onTokenUpdate) onTokenUpdate(newToken);
                 }
-              }
-            ),
-            spotifyFetch(
-              currentToken,
-              `/me/top/artists?time_range=${timeRange}&limit=15`,
-              (newToken) => {
-                if (!cancelled) {
-                  setCurrentToken(newToken);
-                  if (onTokenUpdate) onTokenUpdate(newToken);
+              }),
+              spotifyFetch(
+                currentToken,
+                `/me/top/tracks?time_range=${timeRange}&limit=15`,
+                (newToken) => {
+                  if (!cancelled) {
+                    setCurrentToken(newToken);
+                    if (onTokenUpdate) onTokenUpdate(newToken);
+                  }
                 }
-              }
-            ),
-            spotifyFetch(
-              currentToken,
-              "/me/playlists?limit=20",
-              (newToken) => {
-                if (!cancelled) {
-                  setCurrentToken(newToken);
-                  if (onTokenUpdate) onTokenUpdate(newToken);
+              ),
+              spotifyFetch(
+                currentToken,
+                `/me/top/artists?time_range=${timeRange}&limit=15`,
+                (newToken) => {
+                  if (!cancelled) {
+                    setCurrentToken(newToken);
+                    if (onTokenUpdate) onTokenUpdate(newToken);
+                  }
                 }
-              }
-            ),
-            spotifyFetch(
-              currentToken,
-              "/me/player/recently-played?limit=25",
-              (newToken) => {
-                if (!cancelled) {
-                  setCurrentToken(newToken);
-                  if (onTokenUpdate) onTokenUpdate(newToken);
+              ),
+              spotifyFetch(
+                currentToken,
+                "/me/playlists?limit=20",
+                (newToken) => {
+                  if (!cancelled) {
+                    setCurrentToken(newToken);
+                    if (onTokenUpdate) onTokenUpdate(newToken);
+                  }
                 }
-              }
-            ),
-          ]
-        );
+              ),
+              spotifyFetch(
+                currentToken,
+                "/me/player/recently-played?limit=25",
+                (newToken) => {
+                  if (!cancelled) {
+                    setCurrentToken(newToken);
+                    if (onTokenUpdate) onTokenUpdate(newToken);
+                  }
+                }
+              ),
+            ]);
 
         // don't update state if component unmounted
         if (cancelled) return;
@@ -328,7 +477,10 @@ function Dashboard({ token, onLogout, onTokenUpdate }) {
           onLogout();
           return;
         }
-        setError("failed to load data from spotify.");
+        // in development mode spotify answers 403 for accounts not on the app's allowlist
+        setError(
+          String(err).includes("spotify error: 403") ? "not-approved" : "failed"
+        );
         setLoading(false);
       }
     }
@@ -338,16 +490,13 @@ function Dashboard({ token, onLogout, onTokenUpdate }) {
     return () => {
       cancelled = true;
     };
-  }, [currentToken, timeRange, onLogout, onTokenUpdate]);
+  }, [currentToken, demo, timeRange, attempt, onLogout, onTokenUpdate]);
 
   // extract display name and avatar from profile, with fallbacks
   const displayName =
-    profile?.display_name || profile?.id || "spotify user";
-  const avatar =
-    profile?.images?.[0]?.url ||
-    profile?.images?.[1]?.url ||
-    profile?.images?.[2]?.url ||
-    null;
+    profile?.display_name || profile?.id || "Spotify listener";
+  const avatar = imageUrl(profile?.images);
+  const rangeLabel = TIME_RANGES.find(([value]) => value === timeRange)[1];
 
   // estimate listening minutes based on number of recent plays (rough estimate: 3.5 min per track)
   const recentMinutesEstimate = useMemo(() => {
@@ -377,11 +526,7 @@ function Dashboard({ token, onLogout, onTokenUpdate }) {
         map.set(id, {
           name: album.name,
           count: 0,
-          img:
-            album.images?.[1]?.url ||
-            album.images?.[0]?.url ||
-            album.images?.[2]?.url ||
-            null,
+          img: imageUrl(album.images),
           artists: (t.artists || []).map((a) => a.name).join(", "),
         });
       }
@@ -426,132 +571,366 @@ function Dashboard({ token, onLogout, onTokenUpdate }) {
     () => listeningByHour.reduce((m, v) => (v > m ? v : m), 0) || 1,
     [listeningByHour]
   );
+  const peakHour = listeningByHour.indexOf(maxBucket);
 
-  if (loading) {
+  // only the first load takes over the screen; range switches refresh in place
+  if (loading && !profile) {
     return (
-      <div className="center-screen">
-        <div className="card">
-          <div className="logo-word small">echo</div>
-          <p className="muted">loading your spotify data…</p>
-        </div>
-      </div>
+      <StatusScreen>
+        <span className="loader" aria-hidden="true" />
+        <p>Loading your listening…</p>
+      </StatusScreen>
+    );
+  }
+
+  if (error === "not-approved") {
+    return (
+      <StatusScreen
+        title="This account isn't approved yet"
+        actions={
+          <>
+            <button className="btn primary" onClick={onDemo}>
+              See the demo
+            </button>
+            <button className="btn secondary" onClick={onLogout}>
+              Log out
+            </button>
+          </>
+        }
+      >
+        <p>
+          Echo is in Spotify's development mode, which only lets accounts on
+          its approved list read their stats. The demo shows the full dashboard
+          with a sample listener.
+        </p>
+      </StatusScreen>
     );
   }
 
   if (error) {
     return (
-      <div className="center-screen">
-        <div className="card">
-          <p className="muted">{error}</p>
-          <button className="btn primary" onClick={onLogout}>
-            log in again
-          </button>
-        </div>
-      </div>
+      <StatusScreen
+        title="Couldn't load your listening"
+        actions={
+          <>
+            <button
+              className="btn primary"
+              onClick={() => setAttempt((n) => n + 1)}
+            >
+              Try again
+            </button>
+            <button className="btn secondary" onClick={onLogout}>
+              Log in again
+            </button>
+          </>
+        }
+      >
+        <p>Spotify didn't answer as expected. Give it a moment and retry.</p>
+      </StatusScreen>
     );
   }
 
   return (
     <div className="app-shell">
+      {demo && (
+        <div className="demo-banner" role="status">
+          <p>
+            <strong>Demo</strong>
+            <span>
+              You're viewing a sample listener with invented listening history.
+            </span>
+          </p>
+          <button className="btn small" onClick={onLogout}>
+            Back to login
+          </button>
+        </div>
+      )}
+
       {/* top bar */}
       <header className="app-header">
-        <div className="app-header-left">
-          <span className="favicon">🎧</span>
-          <span className="logo-word">echo</span>
-          <span className="muted mini">spotify tracker</span>
+        <Brand />
+        <div className="range-switch" role="group" aria-label="Time range">
+          {TIME_RANGES.map(([value, label]) => (
+            <button
+              key={value}
+              className={timeRange === value ? "active" : ""}
+              aria-pressed={timeRange === value}
+              onClick={() => setTimeRange(value)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <div className="app-header-right">
-          <button
-            className={`chip ${timeRange === "short_term" ? "active" : ""}`}
-            onClick={() => setTimeRange("short_term")}
-          >
-            last 4 weeks
-          </button>
-          <button
-            className={`chip ${timeRange === "medium_term" ? "active" : ""}`}
-            onClick={() => setTimeRange("medium_term")}
-          >
-            last 6 months
-          </button>
-          <button
-            className={`chip ${timeRange === "long_term" ? "active" : ""}`}
-            onClick={() => setTimeRange("long_term")}
-          >
-            all time
-          </button>
-          <button className="btn ghost" onClick={onLogout}>
-            log out
-          </button>
-        </div>
+        <button className="btn ghost header-exit" onClick={onLogout}>
+          {demo ? "Exit demo" : "Log out"}
+        </button>
       </header>
 
-      <main className="app-main">
-        {/* row 1: account + small stats */}
-        <section className="row row-top">
+      <main className={`app-main ${loading ? "is-refreshing" : ""}`}>
+        {/* account + small stats */}
+        <section className="overview">
           <div className="card profile-card">
-            <div className="profile-main">
-              {avatar ? (
-                <img src={avatar} alt="" className="profile-avatar" />
-              ) : (
-                <div className="profile-avatar placeholder" />
-              )}
-              <div>
-                <div className="profile-label">account</div>
-                <div className="profile-name">{displayName}</div>
-                <div className="muted mini">
-                  {profile?.product ? `${profile.product} · ` : ""}
-                  {profile?.followers?.total != null
-                    ? `${formatNumber(profile.followers.total)} followers`
-                    : ""}
-                </div>
+            {avatar ? (
+              <img src={avatar} alt="" className="profile-avatar" />
+            ) : (
+              <div className="profile-avatar placeholder" aria-hidden="true">
+                {displayName.charAt(0)}
+              </div>
+            )}
+            <div className="profile-text">
+              <div className="label">Account</div>
+              <div className="profile-name">{displayName}</div>
+              <div className="muted mini">
+                {[
+                  profile?.product &&
+                    profile.product.charAt(0).toUpperCase() +
+                      profile.product.slice(1),
+                  profile?.followers?.total != null &&
+                    `${formatNumber(profile.followers.total)} followers`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </div>
             </div>
           </div>
 
           <div className="card stat-card">
-            <div className="stat-label">recent minutes (rough)</div>
+            <div className="label">Recent minutes</div>
             <div className="stat-value">
-              {recentMinutesEstimate != null
-                ? `${recentMinutesEstimate} min`
-                : "–"}
+              {recentMinutesEstimate != null ? recentMinutesEstimate : "–"}
             </div>
             <div className="muted mini">
-              based on your last {recent.length || 0} plays
+              Rough estimate from your last {recent.length || 0} plays
             </div>
           </div>
 
           <div className="card stat-card">
-            <div className="stat-label">unique recent artists</div>
+            <div className="label">Recent artists</div>
             <div className="stat-value">
               {uniqueRecentArtists != null ? uniqueRecentArtists : "–"}
             </div>
-            <div className="muted mini">in your current listening</div>
+            <div className="muted mini">Unique artists in those plays</div>
           </div>
 
           <div className="card stat-card">
-            <div className="stat-label">playlists</div>
+            <div className="label">Playlists</div>
             <div className="stat-value">
               {playlists?.length ? playlists.length : "–"}
             </div>
-            <div className="muted mini">fetched from your library</div>
+            <div className="muted mini">In your library</div>
           </div>
         </section>
 
-        {/* row 2: playlists + metric cards */}
-        <section className="row row-playlists">
-          {/* long playlists strip */}
-          <div className="card playlists-card">
+        {/* top tracks / top artists / recently played */}
+        <section className="lists">
+          <div className="card list-card">
             <div className="card-header">
-              <h3>playlists</h3>
-              <span className="muted mini">view-only from your account</span>
+              <h2>Top tracks</h2>
+              <span className="muted mini">{rangeLabel}</span>
             </div>
+            {topTracks.length ? (
+              <ol className="list">
+                {topTracks.map((t, i) => {
+                  const img = imageUrl(t.album?.images);
+                  return (
+                    <li key={t.id || `${t.name}-${i}`} className="list-item">
+                      <span className="index">{i + 1}</span>
+                      {img ? (
+                        <img src={img} alt="" className="thumb" />
+                      ) : (
+                        <div className="thumb placeholder" />
+                      )}
+                      <div className="meta">
+                        <div className="primary">{t.name}</div>
+                        <div className="secondary">
+                          {t.artists.map((a) => a.name).join(", ")} ·{" "}
+                          {t.album?.name}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <EmptyNote>
+                Not enough listening in this range yet. Try a longer one.
+              </EmptyNote>
+            )}
+          </div>
+
+          <div className="card list-card">
+            <div className="card-header">
+              <h2>Top artists</h2>
+              <span className="muted mini">{rangeLabel}</span>
+            </div>
+            {topArtists.length ? (
+              <ol className="list">
+                {topArtists.map((a, i) => {
+                  const img = imageUrl(a.images);
+                  const genres = (a.genres || []).slice(0, 2).join(" · ");
+                  return (
+                    <li key={a.id || `${a.name}-${i}`} className="list-item">
+                      <span className="index">{i + 1}</span>
+                      {img ? (
+                        <img src={img} alt="" className="avatar" />
+                      ) : (
+                        <div className="avatar placeholder" />
+                      )}
+                      <div className="meta">
+                        <div className="primary">{a.name}</div>
+                        <div className="secondary">
+                          {genres || "No genre tagged"}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <EmptyNote>
+                Not enough listening in this range yet. Try a longer one.
+              </EmptyNote>
+            )}
+          </div>
+
+          <div className="card list-card">
+            <div className="card-header">
+              <h2>Recently played</h2>
+              <span className="muted mini">
+                Last {recent.length || 0} plays
+              </span>
+            </div>
+            {recent.length ? (
+              <ul className="list">
+                {recent.map((item, i) => {
+                  const t = item.track;
+                  const img = imageUrl(t.album?.images);
+                  return (
+                    <li
+                      key={`${item.played_at}-${t.id || i}`}
+                      className="list-item"
+                    >
+                      {img ? (
+                        <img src={img} alt="" className="thumb" />
+                      ) : (
+                        <div className="thumb placeholder" />
+                      )}
+                      <div className="meta">
+                        <div className="primary">{t.name}</div>
+                        <div className="secondary">
+                          {t.artists.map((a) => a.name).join(", ")}
+                        </div>
+                      </div>
+                      <time className="played-at" dateTime={item.played_at}>
+                        {humanDate(item.played_at)}
+                      </time>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyNote>Nothing played recently on this account.</EmptyNote>
+            )}
+          </div>
+        </section>
+
+        {/* most played album / activity / genres */}
+        <section className="metrics">
+          <div className="card metric-card">
+            <div className="label">Most played album</div>
+            {mostPlayedAlbum ? (
+              <div className="metric-album">
+                {mostPlayedAlbum.img ? (
+                  <img
+                    src={mostPlayedAlbum.img}
+                    alt=""
+                    className="metric-album-cover"
+                  />
+                ) : (
+                  <div className="metric-album-cover placeholder" />
+                )}
+                <div className="metric-album-text">
+                  <div className="metric-main">{mostPlayedAlbum.name}</div>
+                  <div className="muted mini">{mostPlayedAlbum.artists}</div>
+                  <div className="metric-count">
+                    {mostPlayedAlbum.count} of your top {topTracks.length}{" "}
+                    tracks
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <EmptyNote>Not enough data yet.</EmptyNote>
+            )}
+          </div>
+
+          {/* listening activity chart */}
+          <div className="card metric-card">
+            <div className="label">Listening activity</div>
+            {recent.length ? (
+              <>
+                <div className="metric-main">
+                  Most active around {hourLabel(peakHour)}
+                </div>
+                <div className="activity-chart" aria-hidden="true">
+                  {listeningByHour.map((count, hour) => (
+                    <div className="activity-bar-wrapper" key={hour}>
+                      <div
+                        className={`activity-bar ${count ? "" : "is-empty"} ${
+                          hour === peakHour ? "is-peak" : ""
+                        }`}
+                        style={{
+                          height: `${Math.max(6, (count / maxBucket) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="activity-axis" aria-hidden="true">
+                  <span>12a</span>
+                  <span>6a</span>
+                  <span>12p</span>
+                  <span>6p</span>
+                  <span>12a</span>
+                </div>
+                <div className="muted tiny">
+                  Plays per hour across your last {recent.length} plays
+                </div>
+              </>
+            ) : (
+              <EmptyNote>No recent plays to chart yet.</EmptyNote>
+            )}
+          </div>
+
+          {/* core genres as mini chips */}
+          <div className="card metric-card">
+            <div className="label">Core genres</div>
+            {topGenres.length ? (
+              <>
+                <ol className="genre-list">
+                  {topGenres.map((g) => (
+                    <li key={g} className="genre-chip">
+                      {g}
+                    </li>
+                  ))}
+                </ol>
+                <div className="muted tiny">From your top artists</div>
+              </>
+            ) : (
+              <EmptyNote>Spotify hasn't tagged genres for these artists.</EmptyNote>
+            )}
+          </div>
+        </section>
+
+        {/* playlists strip */}
+        <section className="card playlists-card">
+          <div className="card-header">
+            <h2>Playlists</h2>
+            <span className="muted mini">From your library</span>
+          </div>
+          {playlists.length ? (
             <div className="playlist-row">
               {playlists.map((pl) => {
-                const img =
-                  pl.images?.[0]?.url ||
-                  pl.images?.[1]?.url ||
-                  pl.images?.[2]?.url ||
-                  null;
+                const img = imageUrl(pl.images);
                 return (
                   <div className="playlist-card" key={pl.id}>
                     {img ? (
@@ -565,223 +944,19 @@ function Dashboard({ token, onLogout, onTokenUpdate }) {
                     <div className="muted tiny">
                       {pl.tracks?.total != null
                         ? `${pl.tracks.total} tracks`
-                        : "playlist"}
+                        : "Playlist"}
                     </div>
                   </div>
                 );
               })}
-              {!playlists.length && (
-                <div className="muted mini">
-                  no playlists found – log out and in again if permissions
-                  changed.
-                </div>
-              )}
             </div>
-          </div>
-
-          {/* most played album + mini playlists */}
-          <div className="card metric-card">
-            <div className="metric-label">most played album</div>
-            {mostPlayedAlbum ? (
-              <>
-                <div className="metric-album">
-                  {mostPlayedAlbum.img ? (
-                    <img
-                      src={mostPlayedAlbum.img}
-                      alt=""
-                      className="metric-album-cover"
-                    />
-                  ) : (
-                    <div className="metric-album-cover placeholder" />
-                  )}
-                  <div>
-                    <div className="metric-main">{mostPlayedAlbum.name}</div>
-                    <div className="muted mini">
-                      {mostPlayedAlbum.artists}
-                    </div>
-                    <div className="muted tiny">
-                      seen across your top tracks
-                    </div>
-                  </div>
-                </div>
-                <div className="metric-mini-title">playlist rotation</div>
-                <div className="metric-playlists">
-                  {playlists.slice(0, 6).map((pl) => (
-                    <div className="metric-playlist-pill" key={pl.id}>
-                      <div className="metric-playlist-dot" />
-                      <span className="metric-playlist-name">
-                        {pl.name}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="muted mini">not enough data yet.</div>
-            )}
-          </div>
-
-          {/* listening activity chart */}
-          <div className="card metric-card">
-            <div className="metric-label">listening activity (recent)</div>
-            <div className="activity-chart">
-              {listeningByHour.map((count, hour) => {
-                const heightPct =
-                  maxBucket === 0
-                    ? 0
-                    : Math.max(6, (count / maxBucket) * 100);
-                return (
-                  <div className="activity-bar-wrapper" key={hour}>
-                    <div
-                      className="activity-bar"
-                      style={{ height: `${heightPct}%` }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            <div className="activity-axis">
-              <span>0</span>
-              <span>6</span>
-              <span>12</span>
-              <span>18</span>
-              <span>24</span>
-            </div>
-            <div className="muted tiny">
-              counts based on your last {recent.length || 0} plays
-            </div>
-          </div>
-
-          {/* core genres as mini chips */}
-          <div className="card metric-card">
-            <div className="metric-label">core genres</div>
-            {topGenres.length ? (
-              <>
-                <div className="metric-genre-chips">
-                  {topGenres.map((g) => (
-                    <span key={g} className="genre-chip">
-                      {g}
-                    </span>
-                  ))}
-                </div>
-                <div className="muted mini">
-                  based on your current top artists
-                </div>
-              </>
-            ) : (
-              <div className="muted mini">no genre data available.</div>
-            )}
-          </div>
-        </section>
-
-        {/* row 3: top tracks / top artists / recently played */}
-        <section className="row row-bottom">
-          <div className="card list-card">
-            <div className="card-header">
-              <h3>top tracks</h3>
-              <span className="muted mini">your current rotation</span>
-            </div>
-            <ul className="list">
-              {topTracks.map((t, i) => {
-                const img =
-                  t.album?.images?.[1]?.url ||
-                  t.album?.images?.[0]?.url ||
-                  t.album?.images?.[2]?.url ||
-                  null;
-                return (
-                  <li key={t.id || `${t.name}-${i}`} className="list-item">
-                    <span className="index">{i + 1}</span>
-                    {img ? (
-                      <img src={img} alt="" className="thumb" />
-                    ) : (
-                      <div className="thumb placeholder" />
-                    )}
-                    <div className="meta">
-                      <div className="primary">{t.name}</div>
-                      <div className="secondary">
-                        {t.artists.map((a) => a.name).join(", ")} ·{" "}
-                        {t.album?.name}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          <div className="card list-card">
-            <div className="card-header">
-              <h3>top artists</h3>
-              <span className="muted mini">who you loop the most</span>
-            </div>
-            <ul className="list">
-              {topArtists.map((a, i) => {
-                const img =
-                  a.images?.[1]?.url ||
-                  a.images?.[0]?.url ||
-                  a.images?.[2]?.url ||
-                  null;
-                const genres = (a.genres || []).slice(0, 2).join(" · ");
-                return (
-                  <li key={a.id || `${a.name}-${i}`} className="list-item">
-                    <span className="index">{i + 1}</span>
-                    {img ? (
-                      <img src={img} alt="" className="avatar" />
-                    ) : (
-                      <div className="avatar placeholder" />
-                    )}
-                    <div className="meta">
-                      <div className="primary">{a.name}</div>
-                      <div className="secondary">
-                        {genres || "no genre tagged"}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          <div className="card list-card">
-            <div className="card-header">
-              <h3>recently played</h3>
-              <span className="muted mini">
-                last {recent.length || 0} plays on your account
-              </span>
-            </div>
-            <ul className="list compact">
-              {recent.map((item, i) => {
-                const t = item.track;
-                const images = t.album?.images || [];
-                const img =
-                  images[1]?.url || images[0]?.url || images[2]?.url || null;
-                return (
-                  <li
-                    key={`${item.played_at}-${t.id || i}`}
-                    className="list-item small"
-                  >
-                    {img ? (
-                      <img src={img} alt="" className="thumb sm" />
-                    ) : (
-                      <div className="thumb sm placeholder" />
-                    )}
-                    <div className="meta">
-                      <div className="primary">{t.name}</div>
-                      <div className="secondary">
-                        {t.artists.map((a) => a.name).join(", ")} ·{" "}
-                        {humanDate(item.played_at)}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-              {!recent.length && (
-                <li className="muted mini">no recent history available.</li>
-              )}
-            </ul>
-          </div>
+          ) : (
+            <EmptyNote>No playlists on this account yet.</EmptyNote>
+          )}
         </section>
       </main>
+
+      <Attribution demo={demo} />
     </div>
   );
 }
@@ -793,14 +968,14 @@ export default function App() {
   // check for logout parameter in url before initializing token state
   const urlParams = new URLSearchParams(window.location.search);
   const isLogout = urlParams.has("logout");
-  
+
   // if logout parameter exists, clear tokens immediately
   if (isLogout) {
     clearStoredTokens();
     // clean up url by removing logout parameter
     window.history.replaceState({}, "", "/");
   }
-  
+
   // initialize token from localStorage, but don't load if we just logged out
   const [token, setToken] = useState(
     () => {
@@ -808,7 +983,29 @@ export default function App() {
       return getStoredTokens().accessToken || "";
     }
   );
+  const [demo, setDemo] = useState(
+    () => window.location.pathname === DEMO_PATH
+  );
   const pathname = window.location.pathname;
+
+  // keep demo mode in step with the browser's back and forward buttons
+  useEffect(() => {
+    const onPopState = () => setDemo(window.location.pathname === DEMO_PATH);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const openDemo = () => {
+    window.history.pushState({}, "", DEMO_PATH);
+    window.scrollTo(0, 0);
+    setDemo(true);
+  };
+
+  const exitDemo = () => {
+    window.history.pushState({}, "", "/");
+    window.scrollTo(0, 0);
+    setDemo(false);
+  };
 
   // handle logout: clear tokens and force page reload with logout parameter
   const handleLogout = () => {
@@ -828,11 +1025,27 @@ export default function App() {
     return <CallbackScreen onToken={setToken} />;
   }
 
-  // show login screen if no token
-  if (!token) {
-    return <LoginScreen />;
+  if (demo) {
+    return <Dashboard key="demo" demo onLogout={exitDemo} />;
   }
 
-  // show dashboard if authenticated
-  return <Dashboard token={token} onLogout={handleLogout} onTokenUpdate={handleTokenUpdate} />;
+  // show login screen if no token
+  if (!token) {
+    return <LoginScreen onDemo={openDemo} />;
+  }
+
+  // show dashboard if authenticated; a declined account is sent to the demo after logging out
+  return (
+    <Dashboard
+      key="live"
+      token={token}
+      onLogout={handleLogout}
+      onTokenUpdate={handleTokenUpdate}
+      onDemo={() => {
+        clearStoredTokens();
+        setToken("");
+        openDemo();
+      }}
+    />
+  );
 }

@@ -2,13 +2,19 @@
 
 A web app that connects to your Spotify account and turns it into a one-page dashboard: top tracks and artists, core genres, your most played album, when in the day you listen, and what you played recently.
 
-**Live at [spotify-echo-app.vercel.app](https://spotify-echo-app.vercel.app)**
+**Live at [spotify-echo-app.vercel.app](https://spotify-echo-app.vercel.app)**, or jump straight into the [demo](https://spotify-echo-app.vercel.app/demo)
+
+<p>
+  <img src="docs/demo-desktop.png" alt="Echo dashboard in demo mode on desktop" width="72%" />
+  <img src="docs/demo-phone.png" alt="Echo dashboard in demo mode on a phone" width="24%" />
+</p>
 
 ## At a Glance
 
 - **Stack:** React 18 and Vite (frontend), Node.js and Express (backend), Spotify Web API
 - **Hosting:** Frontend on Vercel, backend on Render
 - **State:** Complete
+- **Access:** The Spotify app is in development mode, so login only works for allowlisted accounts. Anyone can open the demo, which runs the same dashboard on a bundled sample listener
 
 ## Features
 
@@ -18,6 +24,7 @@ A web app that connects to your Spotify account and turns it into a one-page das
 - **Listening activity** as a 24-hour chart built from your recent plays
 - **Core genres** pulled from your top artists
 - **Recently played** list with album art and play times
+- **Demo mode** at `/demo`: an invented listening profile shaped like real Spotify API responses, with self-hosted art, so the dashboard works without an account or the backend
 - **Secure login** with Spotify's Authorization Code flow; the client secret stays on the backend, and expired tokens refresh automatically
 
 ## Project Structure
@@ -31,11 +38,13 @@ A web app that connects to your Spotify account and turns it into a one-page das
 └── frontend/
     ├── index.html
     ├── vite.config.js
-    ├── vercel.json     # SPA rewrite so /callback loads the app
+    ├── vercel.json     # SPA rewrite so /callback and /demo load the app
     ├── public/
-    │   └── favicon.svg
+    │   ├── favicon.svg
+    │   └── demo-art/   # Album and artist images for the demo
     └── src/
         ├── App.jsx     # Login flow, Spotify API calls and the dashboard
+        ├── demoData.js # Sample listener for the demo, in Spotify response shapes
         ├── main.jsx    # Entry point
         └── styles.css
 ```
@@ -65,6 +74,7 @@ A web app that connects to your Spotify account and turns it into a one-page das
    npm install
    npm run dev
    ```
+   The demo at `http://127.0.0.1:5173/demo` needs only this step, no Spotify app or backend.
 
 ## Deploying
 
