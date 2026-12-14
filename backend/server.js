@@ -34,9 +34,20 @@ async function exchangeCodeForToken(code, redirectUri) {
   if (!res.ok) {
     const text = await res.text();
     console.error("Token exchange failed", res.status, text);
-    throw new Error("Token exchange failed");
+    throw new Error(`Token exchange failed: ${spotifyReason(text)}`);
   }
   return res.json();
+}
+
+// spotify's error and description say which part of the exchange it rejected
+// (bad client credentials vs a used or mismatched code) and carry no secrets
+function spotifyReason(text) {
+  try {
+    const { error, error_description } = JSON.parse(text);
+    return [error, error_description].filter(Boolean).join(", ") || text;
+  } catch {
+    return text;
+  }
 }
 
 // handle oauth callback from spotify, exchange code for tokens
